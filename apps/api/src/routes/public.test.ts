@@ -1,0 +1,57 @@
+import Fastify from 'fastify';
+import { expect, it, vi } from 'vitest';
+import { publicRoutes } from './public.js';
+import { query } from '../db/index.js';
+import { sliceModel } from '../services/slicer.js';
+import { sendOwnerNotification } from '../services/email.js';
+
+vi.mock('../db/index.js', () => ({ query: vi.fn(), transaction: vi.fn() }));
+vi.mock('../config/env.js', () => ({ env: { ADMIN_URL: 'https://example.invalid' } }));
+vi.mock('../services/slicer.js', () => ({ sliceModel: vi.fn(), analyzeGeometry: vi.fn() }));
+vi.mock('../services/storage.js', () => ({
+  getUploadUrl: async () => ({ uploadUrl: 'https://example.invalid', fileKey: 'sample.stl' }),
+  getDownloadUrl: async () => 'https://example.invalid',
+}));
+vi.mock('../services/email.js', () => ({
+  sendOwnerNotification: vi.fn(), sendCustomerConfirmation: vi.fn(),
+}));
+
+it('issues UUIDs and leaves a failed slice unquoted for retry', async () => {
+  const app = Fastify();
+  try {
+    await app.register(publicRoutes);
+    const shop = { id: 'fixture', name: 'Demo' };
+    const rows = (values: unknown[]) => ({ rows: values });
+    const db = vi.mocked(query);
+    db.mockResolvedValueOnce(rows([shop]) as never).mockResolvedValueOnce(rows([]) as never);
+    const file = { shopId: 'demo', fileName: 'sample.stl', fileSize: 684, fileType: '.stl' };
+    const upload = await app.inject({ method: 'POST', url: '/v1/quotes/init-upload', payload: file });
+    const { sessionId, fileKey } = upload.json();
+    const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+    expect(sessionId).toMatch(uuid);
+    const submit = () => {
+      db.mockResolvedValueOnce(rows([{ id: sessionId, expires_at: new Date(Date.now() + 60000) }]) as never)
+        .mockResolvedValueOnce(rows([shop]) as never).mockResolvedValueOnce(rows([]) as never);
+      return app.inject({ method: 'POST', url: '/v1/quotes/submit', payload: {
+        ...file, sessionId, fileKey, material: 'PLA', quality: 'Standard', quantity: 1,
+        customerName: 'Demo', customerEmail: 'test@example.invalid', colour: 'White', infill: 35,
+      } });
+    };
+    vi.mocked(sliceModel).mockRejectedValueOnce(new Error('synthetic slicer failure'));
+    const failed = await submit();
+    expect(failed.statusCode).toBe(422);
+    expect(failed.json().code).toBe('SLICING_FAILED');
+    expect(db).toHaveBeenCalledTimes(5);
+    expect(sendOwnerNotification).not.toHaveBeenCalled();
+    vi.mocked(sliceModel).mockResolvedValueOnce({
+      boundingBox: { x: 10, y: 10, z: 10 }, filamentGrams: 2, filamentMetres: 1,
+      printTimeSeconds: 300, layerCount: 50, triangleCount: 12, settingsHash: 'fixture',
+    });
+    const success = await submit();
+    expect(success.statusCode).toBe(200);
+    expect(success.json().submissionId).toMatch(uuid);
+    expect(sendOwnerNotification).toHaveBeenCalledTimes(1);
+  } finally {
+    await app.close();
+  }
+});
