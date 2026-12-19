@@ -106,7 +106,7 @@ export function QuoteForm({
     const { name, value, type } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'number' ? parseInt(value, 10) || 0 : value,
+      [name]: type === 'number' || type === 'range' ? Number(value) : value,
     }));
 
     // Clear error when field is modified
