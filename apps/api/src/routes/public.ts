@@ -14,8 +14,7 @@ import { sliceModel, analyzeGeometry } from '../services/slicer.js';
 import { calculatePrice } from '../services/pricing.js';
 import { sendOwnerNotification, sendCustomerConfirmation } from '../services/email.js';
 import { env } from '../config/env.js';
-import { nanoid } from 'nanoid';
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 export async function publicRoutes(fastify: FastifyInstance) {
   // Get public config for widget
@@ -121,7 +120,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
       fileType.endsWith('.3mf') ? 'model/3mf' : 'model/obj';
 
     const { uploadUrl, fileKey } = await getUploadUrl(fileName, contentType, shopId);
-    const sessionId = nanoid();
+    const sessionId = randomUUID();
     const expiresAt = new Date(Date.now() + 3600 * 1000); // 1 hour
 
     // Create upload session
@@ -249,16 +248,10 @@ export async function publicRoutes(fastify: FastifyInstance) {
       );
     } catch (error) {
       console.error('Slicing failed:', error);
-      // Use fallback estimation based on file size
-      slicingResult = {
-        printTimeSeconds: Math.round(data.fileSize / 1000), // Rough estimate
-        filamentGrams: Math.round(data.fileSize / 50000), // Rough estimate
-        filamentMetres: Math.round(data.fileSize / 50000) / 2.98,
-        boundingBox: { x: 100, y: 100, z: 50 }, // Default
-        triangleCount: 0,
-        layerCount: 0,
-        settingsHash: 'fallback',
-      };
+      return reply.status(422).send({
+        code: 'SLICING_FAILED',
+        message: 'We could not slice this model. Check the file and retry. No quote was created.',
+      });
     }
 
     // Calculate price
@@ -271,7 +264,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
     });
 
     // Create submission
-    const submissionId = nanoid();
+    const submissionId = randomUUID();
 
     await query(
       `INSERT INTO quote_submissions (
