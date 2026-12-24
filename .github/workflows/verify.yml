@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - name: Install Node.js
         # The self-hosted job ran inside node:22-bookworm. GitHub-hosted runners
-        # do not provide the Node 22.23.4 runtime this repo pins in .node-version.
+        # do not provide the Node 22.24.0 runtime this repo pins in .node-version.
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
