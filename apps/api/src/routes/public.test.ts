@@ -55,3 +55,24 @@ it('issues UUIDs and leaves a failed slice unquoted for retry', async () => {
     await app.close();
   }
 });
+
+it('rejects out-of-range upload metadata before reading shop data', async () => {
+  const app = Fastify();
+  try {
+    await app.register(publicRoutes);
+    vi.mocked(query).mockClear();
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/quotes/init-upload',
+      payload: { shopId: 'demo', fileName: 'sample.stl', fileSize: 104857601, fileType: '.stl' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: { fieldErrors: { fileSize: [expect.any(String)] } },
+    });
+    expect(query).not.toHaveBeenCalled();
+  } finally {
+    await app.close();
+  }
+});
