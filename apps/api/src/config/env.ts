@@ -5,7 +5,7 @@ config();
 
 const envSchema = z.object({
   // Server
-  PORT: z.string().transform(Number).default('3001'),
+  PORT: z.string().default('3001').transform(Number),
   HOST: z.string().default('0.0.0.0'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
@@ -43,8 +43,8 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3002'),
 
   // Rate Limiting
-  RATE_LIMIT_MAX: z.string().transform(Number).default('100'),
-  RATE_LIMIT_WINDOW_MS: z.string().transform(Number).default('60000'),
+  RATE_LIMIT_MAX: z.string().default('100').transform(Number),
+  RATE_LIMIT_WINDOW_MS: z.string().default('60000').transform(Number),
 });
 
 const parsed = envSchema.safeParse(process.env);

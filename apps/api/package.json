@@ -29,12 +29,12 @@
     "@sendgrid/mail": "^8.1.0",
     "argon2": "^0.31.0",
     "dotenv": "^16.4.0",
-    "fastify": "5.12.1",
+    "fastify": "5.12.10",
     "nanoid": "^5.0.0",
     "pg": "^8.11.0",
     "pino": "^8.18.0",
     "pino-pretty": "^10.3.0",
-    "zod": "^3.22.4"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
@@ -42,7 +42,7 @@
     "eslint": "^8.56.0",
     "tsx": "^4.7.0",
     "typescript": "^5.3.0",
-    "vitest": "3.2.6"
+    "vitest": "4.1.12"
   },
   "engines": {
     "node": ">=22.23.4 <23"
