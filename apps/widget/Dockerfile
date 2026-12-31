@@ -1,5 +1,5 @@
 # PrintForge Widget Dockerfile
-FROM node:22.24.0-alpine AS base
+FROM node:26.15.1-alpine AS base
 
 RUN apk add --no-cache libc6-compat
 
