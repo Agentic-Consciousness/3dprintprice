@@ -67,14 +67,14 @@ export function useApi(baseUrl: string) {
       });
     },
 
-    async analyzeFile(shopId: string, fileKey: string): Promise<{
+    async analyzeFile(shopId: string, fileKey: string, sessionId: string): Promise<{
       boundingBox: { x: number; y: number; z: number };
       triangleCount: number;
     }> {
       const response = await fetch(`${baseUrl}/v1/quotes/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shopId, fileKey }),
+        body: JSON.stringify({ shopId, fileKey, sessionId }),
       });
 
       if (!response.ok) {

@@ -16,6 +16,8 @@ import { sendOwnerNotification, sendCustomerConfirmation } from '../services/ema
 import { env } from '../config/env.js';
 import { createHash, randomUUID } from 'node:crypto';
 
+const AnalyzeUploadSchema = QuoteRequestSchema.pick({ sessionId: true, fileKey: true, shopId: true });
+
 export async function publicRoutes(fastify: FastifyInstance) {
   // Get public config for widget
   fastify.get('/v1/config/public', async (request: FastifyRequest<{
@@ -141,20 +143,32 @@ export async function publicRoutes(fastify: FastifyInstance) {
   });
 
   // Analyze uploaded file (get dimensions without full quote)
-  fastify.post('/v1/quotes/analyze', async (request: FastifyRequest<{
-    Body: { fileKey: string; shopId: string }
-  }>, reply: FastifyReply) => {
-    const { fileKey, shopId } = request.body;
-
-    if (!fileKey || !shopId) {
+  fastify.post('/v1/quotes/analyze', async (request: FastifyRequest, reply: FastifyReply) => {
+    const validation = AnalyzeUploadSchema.safeParse(request.body);
+    if (!validation.success) {
       return reply.status(400).send({
         code: 'VALIDATION_ERROR',
-        message: 'fileKey and shopId are required',
+        message: 'A valid sessionId, fileKey and shopId are required',
+      });
+    }
+
+    const { sessionId, fileKey, shopId } = validation.data;
+    const session = await query<{ file_key: string }>(
+      `SELECT us.file_key FROM upload_sessions us
+       JOIN shops s ON s.id = us.shop_id
+       WHERE us.id = $1 AND us.file_key = $2 AND s.shop_id = $3
+         AND us.expires_at > NOW()`,
+      [sessionId, fileKey, shopId]
+    );
+    if (!session.rows.length) {
+      return reply.status(400).send({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid or expired upload session',
       });
     }
 
     try {
-      const geometry = await analyzeGeometry(fileKey);
+      const geometry = await analyzeGeometry(session.rows[0].file_key);
 
       return reply.send({
         boundingBox: geometry.boundingBox,
