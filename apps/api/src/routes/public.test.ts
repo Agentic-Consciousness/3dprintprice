@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 import { expect, it, vi } from 'vitest';
 import { publicRoutes } from './public.js';
 import { query } from '../db/index.js';
-import { sliceModel } from '../services/slicer.js';
+import { analyzeGeometry, sliceModel } from '../services/slicer.js';
 import { sendOwnerNotification } from '../services/email.js';
 
 vi.mock('../db/index.js', () => ({ query: vi.fn(), transaction: vi.fn() }));
@@ -72,6 +72,44 @@ it('rejects out-of-range upload metadata before reading shop data', async () => 
       details: { fieldErrors: { fileSize: [expect.any(String)] } },
     });
     expect(query).not.toHaveBeenCalled();
+  } finally {
+    await app.close();
+  }
+});
+
+it('only reads geometry for the active upload session belonging to this shop and file', async () => {
+  const app = Fastify();
+  try {
+    await app.register(publicRoutes);
+    const db = vi.mocked(query).mockReset();
+    const geometry = { boundingBox: { x: 1, y: 2, z: 3 }, triangleCount: 12 };
+    const analyze = vi.mocked(analyzeGeometry).mockReset().mockResolvedValue(geometry);
+    const sessionId = '12345678-1234-4123-8123-123456789012';
+    const upload = { shopId: 'demo', fileKey: 'sample.stl', sessionId };
+    const request = (payload: object) =>
+      app.inject({ method: 'POST', url: '/v1/quotes/analyze', payload });
+
+    for (const invalid of [undefined, 'invalid']) {
+      expect((await request({ ...upload, sessionId: invalid })).statusCode).toBe(400);
+    }
+    expect(db).not.toHaveBeenCalled();
+    for (const payload of [
+      { ...upload, shopId: 'other' }, { ...upload, fileKey: 'other.stl' }, upload,
+    ]) {
+      // A mismatched or expired session returns no active row.
+      db.mockResolvedValueOnce({ rows: [] } as never);
+      expect((await request(payload)).statusCode).toBe(400);
+      expect(db).toHaveBeenLastCalledWith(
+        expect.stringMatching(/us\.id = \$1 AND us\.file_key = \$2 AND s\.shop_id = \$3\s+AND us\.expires_at > NOW\(\)/),
+        [sessionId, payload.fileKey, payload.shopId]
+      );
+    }
+    expect(analyze).not.toHaveBeenCalled();
+    db.mockResolvedValueOnce({ rows: [{ file_key: upload.fileKey }] } as never);
+    const response = await request(upload);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(geometry);
+    expect(analyze).toHaveBeenCalledExactlyOnceWith(upload.fileKey);
   } finally {
     await app.close();
   }

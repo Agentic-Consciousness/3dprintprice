@@ -217,7 +217,7 @@ docker compose -f docker-compose.prod.yml up -d
 |--------|----------|-------------|
 | GET | `/v1/config/public` | Get widget configuration |
 | POST | `/v1/quotes/init-upload` | Initialize file upload |
-| POST | `/v1/quotes/analyze` | Analyze uploaded file |
+| POST | `/v1/quotes/analyze` | Analyze uploaded file with the shopId, fileKey and unexpired sessionId from the upload flow |
 | POST | `/v1/quotes/submit` | Submit quote request |
 | GET | `/health` | Health check |
 
