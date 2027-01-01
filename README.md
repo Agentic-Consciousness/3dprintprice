@@ -67,7 +67,6 @@ cp apps/admin/.env.example apps/admin/.env
 
 ```bash
 pnpm db:migrate
-pnpm db:seed
 ```
 
 5. **Start development servers:**
@@ -81,10 +80,11 @@ This starts:
 - API: http://localhost:3001
 - Admin: http://localhost:3002
 
-### Demo Credentials
+### Local demo setup
+
+For a new local demo database, set a unique `SEED_ADMIN_PASSWORD` of at least 16 characters in your environment, then run `pnpm db:seed`. The seed command refuses production mode and leaves existing passwords unchanged. Previously seeded accounts need separate review.
 
 - Email: `admin@example.com`
-- Password: `admin123`
 
 ## Shopify Integration
 

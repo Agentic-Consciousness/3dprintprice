@@ -6,6 +6,13 @@ import { DEFAULT_PRICING_CONFIG } from '@printforge/shared';
 config();
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Demo seeding is disabled in production');
+  }
+  const password = process.env.SEED_ADMIN_PASSWORD;
+  if (!password || password.trim().length < 16) {
+    throw new Error('Set SEED_ADMIN_PASSWORD to a unique local password of at least 16 characters');
+  }
   const pool = new pg.Pool({
     connectionString: process.env.DATABASE_URL,
   });
@@ -34,14 +41,12 @@ async function seed() {
     console.log('✅ Created default pricing config');
 
     // Create admin user
-    const passwordHash = await argon2.hash('admin123');
+    const passwordHash = await argon2.hash(password);
     await pool.query(`
       INSERT INTO admin_users (shop_id, email, password_hash, role)
       VALUES ($1, $2, $3, $4)
-      ON CONFLICT (shop_id, email) DO UPDATE SET password_hash = EXCLUDED.password_hash
+      ON CONFLICT (shop_id, email) DO NOTHING
     `, [shopId, 'admin@example.com', passwordHash, 'owner']);
-
-    console.log('✅ Created admin user: admin@example.com / admin123');
 
     // Create some sample submissions
     const materials = ['PLA', 'PETG', 'ABS'];
@@ -109,17 +114,10 @@ async function seed() {
     console.log('✅ Created sample events');
 
     console.log('\n🎉 Database seeding completed!');
-    console.log('\nDemo credentials:');
-    console.log('  Shop ID: demo-shop.myshopify.com');
-    console.log('  Admin Email: admin@example.com');
-    console.log('  Admin Password: admin123');
 
-  } catch (error) {
-    console.error('❌ Seeding failed:', error);
-    process.exit(1);
   } finally {
     await pool.end();
   }
 }
 
-seed();
+await seed();

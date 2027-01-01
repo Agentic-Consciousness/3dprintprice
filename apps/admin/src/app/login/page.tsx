@@ -130,10 +130,6 @@ export default function LoginPage() {
             {useMagicLink ? 'Use Password Instead' : 'Use Magic Link Instead'}
           </button>
         </form>
-
-        <p style={{ fontSize: 12, color: '#999', textAlign: 'center', marginTop: 24 }}>
-          Demo: admin@example.com / admin123
-        </p>
       </div>
     </div>
   );
